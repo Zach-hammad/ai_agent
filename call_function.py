@@ -28,6 +28,8 @@ def call_function(function_call, verbose=False):
             ],
         )
     else:
+        if "working_directory" in function_call.args:
+            del function_call.args["working_directory"]
         function_call.args["working_directory"] = "./calculator"
         result = functions[function_call.name](**function_call.args)
 

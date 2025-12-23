@@ -96,32 +96,41 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="Enable verbose output")
     args = parser.parse_args()
     messages = [types.Content(role="user", parts=[types.Part(text=args.user_prompt)])]
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=messages,
-        config=types.GenerateContentConfig(
-            tools=[available_functions], system_instruction=system_prompt
-        ),
-    )
-    if args.verbose:
-        print(f"User prompt: {args.user_prompt}")
-        print(
-            f"Prompt tokens: {response.usage_metadata.prompt_token_count}\nResponse tokens: {response.usage_metadata.candidates_token_count}"
+    iter = 0
+    max_iter = 20
+    while iter < max_iter:
+        iter += 1
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=messages,
+            config=types.GenerateContentConfig(
+                tools=[available_functions], system_instruction=system_prompt
+            ),
         )
-    lst = []
-    if response.function_calls:
-        for i in response.function_calls:
-            res = call_function(i, args.verbose)
-            if res.parts[0].function_response.response:
-                lst.append(res.parts[0])
-                if args.verbose:
-                    print(f"-> {res.parts[0].function_response.response}")
-            else:
-                raise Exception("Function call response missing required data")
-    else:
-        print("No function calls made")
-    if response.text:
-        print(response.text)
+        messages.append(response.candidates[0].content)
+        if args.verbose:
+            print(f"User prompt: {args.user_prompt}")
+            print(
+                f"Prompt tokens: {response.usage_metadata.prompt_token_count}\nResponse tokens: {response.usage_metadata.candidates_token_count}"
+            )
+        lst = []
+        if response.function_calls:
+            for i in response.function_calls:
+                res = call_function(i, args.verbose)
+                if res.parts[0].function_response.response:
+                    lst.append(res.parts[0])
+                    if args.verbose:
+                        print(f"-> {res.parts[0].function_response.response}")
+                else:
+                    raise Exception("Function call response missing required data")
+            lst = types.Content(role="user", parts=lst)
+            messages.append(lst)
+        elif response.text:
+            print(response.text)
+            break
+        else:
+            print("No function calls made")
+            break
 
 
 if __name__ == "__main__":
