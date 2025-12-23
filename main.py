@@ -4,6 +4,7 @@ from google import genai
 from google.genai import types
 import argparse
 from prompts import system_prompt
+from call_function import call_function
 
 
 def main():
@@ -107,12 +108,20 @@ def main():
         print(
             f"Prompt tokens: {response.usage_metadata.prompt_token_count}\nResponse tokens: {response.usage_metadata.candidates_token_count}"
         )
+    lst = []
     if response.function_calls:
         for i in response.function_calls:
-            print(f"Calling function: {i.name}, ({i.args})")
+            res = call_function(i, args.verbose)
+            if res.parts[0].function_response.response:
+                lst.append(res.parts[0])
+                if args.verbose:
+                    print(f"-> {res.parts[0].function_response.response}")
+            else:
+                raise Exception("Function call response missing required data")
     else:
         print("No function calls made")
-    print(response.text)
+    if response.text:
+        print(response.text)
 
 
 if __name__ == "__main__":
